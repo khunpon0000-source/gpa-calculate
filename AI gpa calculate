@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI GPA Calculator</title>
+  <style>
+    :root {
+      --bg-color: #f4f4f4;
+      --card-color: #ffffff;
+      --text-color: #222222;
+      --accent-color: #007bff;
+      --accent-strong: #0056b3;
+      --good-color: #28a745;
+      --danger-color: #dc3545;
+      --shadow-soft: 0 2px 4px rgba(0,0,0,0.1);
+      --shadow-strong: 0 4px 8px rgba(0,0,0,0.15);
+    }
+    body.dark {
+      --bg-color: #121212;
+      --card-color: #1f1f1f;
+      --text-color: #f5f5f5;
+      --accent-color: #4dabf7;
+      --accent-strong: #1c7ed6;
+      --good-color: #51cf66;
+      --danger-color: #ff6b6b;
+      --shadow-soft: 0 2px 6px rgba(0,0,0,0.6);
+      --shadow-strong: 0 4px 12px rgba(0,0,0,0.8);
+    }
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 20px;
+      background: var(--bg-color);
+      color: var(--text-color);
+      transition: background 0.3s ease, color 0.3s ease;
+    }
+    h1 { color: var(--text-color); }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .right-controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .theme-toggle, .lang-btn {
+      padding: 6px 12px;
+      border-radius: 20px;
+      border: none;
+      cursor: pointer;
+      background: var(--card-color);
+      color: var(--text-color);
+      box-shadow: var(--shadow-soft);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .lang-btn.active {
+      background: var(--accent-color);
+      color: #ffffff;
+    }
+    .course {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+      align-items: center;
+      background: var(--card-color);
+      padding: 10px;
+      border-radius: 8px;
+      box-shadow: var(--shadow-soft);
+      font-size: 12px;
+    }
+    .course input, .course select {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 12px;
+      background: var(--bg-color);
+      color: var(--text-color);
+      box-sizing: border-box;
+    }
+    .col-name   { grid-column: span 2; }
+    .col-credits,
+    .col-work,
+    .col-exam,
+    .col-note,
+    .col-grade,
+    .col-remove { grid-column: span 1; }
+    .col-note   { grid-column: span 2; }
+
+    button {
+      padding: 8px 14px;
+      background: var(--accent-color);
+      color: #ffffff;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: background 0.2s ease, transform 0.1s ease;
+      font-size: 12px;
+    }
+    button:hover { background: var(--accent-strong); }
+    button:active { transform: scale(0.97); }
+    .remove { background: var(--danger-color); }
+    #addCourse { background: var(--good-color); margin: 20px 0; }
+
+    #result {
+      margin-top: 20px;
+      font-size: 1.6em;
+      font-weight: bold;
+      color: var(--accent-color);
+      text-align: center;
+      padding: 16px;
+      background: var(--card-color);
+      border-radius: 8px;
+      box-shadow: var(--shadow-strong);
+    }
+    #aiTip {
+      margin-top: 10px;
+      font-style: italic;
+      color: var(--text-color);
+      background: var(--card-color);
+      padding: 10px;
+      border-radius: 6px;
+      box-shadow: var(--shadow-soft);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .labels-row {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      font-size: 11px;
+      margin-bottom: 4px;
+      color: var(--text-color);
+      opacity: 0.8;
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <h1 id="titleText">🎓 AI GPA Calculator</h1>
+    <div class="right-controls">
+      <button id="langEN" class="lang-btn active">EN</button>
+      <button id="langTH" class="lang-btn">ไทย</button>
+      <button id="themeToggle" class="theme-toggle">
+        <span id="themeIcon">🌞</span>
+        <span id="themeText">Light</span>
+      </button>
+    </div>
+  </div>
+
+  <p id="descriptionText">
+    Add courses, enter work score (0–70) and exam score (0–30), then calculate GPA with tips.
+  </p>
+
+  <div class="labels-row">
+    <div class="col-name"   id="labelCourse">Course</div>
+    <div class="col-credits" id="labelCredits">Credits</div>
+    <div class="col-work"   id="labelWork">Work 0–70</div>
+    <div class="col-exam"   id="labelExam">Exam 0–30</div>
+    <div class="col-note"   id="labelNote">Notes</div>
+    <div class="col-grade"  id="labelAutoGrade">Auto Grade</div>
+  </div>
+
+  <form id="gpaForm">
+    <div id="courses">
+      <div class="course">
+        <input type="text" id="firstCourseName" class="name col-name" placeholder="Course (e.g., Math)">
+        <input type="number" id="firstCredits" class="credits col-credits" placeholder="Credits" min="1" max="6" step="0.5">
+        <input type="number" id="firstWork" class="work col-work" placeholder="0–70" min="0" max="70" step="1">
+        <input type="number" id="firstExam" class="exam col-exam" placeholder="0–30" min="0" max="30" step="1">
+        <input type="text" id="firstNote" class="note col-note" placeholder="Notes (e.g., weak in midterm)">
+        <input type="text" class="autoGrade col-grade" placeholder="4.0" readonly>
+        <button type="button" class="remove col-remove">❌</button>
+      </div>
+    </div>
+
+    <button type="button" id="addCourse">➕ Add Course</button>
+    <br><br>
+    <button type="submit" id="calcButton">🧮 Calculate GPA</button>
+  </form>
+
+  <div id="result"></div>
+  <div id="aiTip"></div>
+
+  <script>
+    const form = document.getElementById('gpaForm');
+    const coursesDiv = document.getElementById('courses');
+    const addBtn = document.getElementById('addCourse');
+    const result = document.getElementById('result');
+    const aiTip = document.getElementById('aiTip');
+    const themeToggle = document.getElementById('themeToggle');
+    const themeIcon = document.getElementById('themeIcon');
+    const themeText = document.getElementById('themeText');
+    const langEN = document.getElementById('langEN');
+    const langTH = document.getElementById('langTH');
+
+    const titleText = document.getElementById('titleText');
+    const descriptionText = document.getElementById('descriptionText');
+    const calcButton = document.getElementById('calcButton');
+
+    const labelCourse = document.getElementById('labelCourse');
+    const labelCredits = document.getElementById('labelCredits');
+    const labelWork = document.getElementById('labelWork');
+    const labelExam = document.getElementById('labelExam');
+    const labelNote = document.getElementById('labelNote');
+    const labelAutoGrade = document.getElementById('labelAutoGrade');
+
+    let currentLang = 'en';
+
+    const texts = {
+      en: {
+        title: "🎓 AI GPA Calculator",
+        description: "Add courses, enter work score (0–70) and exam score (0–30), then calculate GPA with tips.",
+        firstCoursePlaceholder: "Course (e.g., Math)",
+        firstCreditsPlaceholder: "Credits",
+        firstWorkPlaceholder: "0–70",
+        firstExamPlaceholder: "0–30",
+        firstNotePlaceholder: "Notes (e.g., weak in midterm)",
+        addCourse: "➕ Add Course",
+        calcButton: "🧮 Calculate GPA",
+        noCourses: "Type course name, scores and credits to calculate GPA.",
+        resultPrefix: "Your GPA:",
+        themeLight: "Light",
+        themeDark: "Dark",
+        labelCourse: "Course",
+        labelCredits: "Credits",
+        labelWork: "Work 0–70",
+        labelExam: "Exam 0–30",
+        labelNote: "Notes",
+        labelAutoGrade: "Auto Grade"
+      },
+      th: {
+        title: "🎓 AI GPA Calculator",
+        description: "เพิ่มวิชา ใส่คะแนนงาน/เก็บ (0–70) และคะแนนสอบ (0–30) แล้วกดคำนวณ GPA พร้อมคำแนะนำการเรียน",
+        firstCoursePlaceholder: "วิชา (เช่น คณิตศาสตร์)",
+        firstCreditsPlaceholder: "หน่วยกิต",
+        firstWorkPlaceholder: "0–70",
+        firstExamPlaceholder: "0–30",
+        firstNotePlaceholder: "โน้ต (เช่น อ่อนช่วงมิดเทอม)",
+        addCourse: "➕ เพิ่มวิชา",
+        calcButton: "🧮 คำนวณ GPA",
+        noCourses: "กรอกชื่อวิชา คะแนน และหน่วยกิตเพื่อคำนวณ GPA",
+        resultPrefix: "GPA ของคุณ:",
+        themeLight: "สว่าง",
+        themeDark: "มืด",
+        labelCourse: "วิชา",
+        labelCredits: "หน่วยกิต",
+        labelWork: "งาน/เก็บ 0–70",
+        labelExam: "สอบ 0–30",
+        labelNote: "โน้ต",
+        labelAutoGrade: "เกรดอัตโนมัติ"
+      }
+    };
+
+    function scoreToGradePoint(total) {
+      // total is 0–100
+      if (total >= 80) return 4.0;
+      if (total >= 75) return 3.5;
+      if (total >= 70) return 3.0;
+      if (total >= 65) return 2.5;
+      if (total >= 60) return 2.0;
+      if (total >= 55) return 1.5;
+      if (total >= 50) return 1.0;
+      return 0.0;
+    }
+
+    function setLanguage(lang) {
+      currentLang = lang;
+      const t = texts[lang];
+
+      titleText.textContent = t.title;
+      descriptionText.textContent = t.description;
+      calcButton.textContent = t.calcButton;
+      addBtn.textContent = t.addCourse;
+
+      const firstCourseName = document.getElementById('firstCourseName');
+      const firstCredits = document.getElementById('firstCredits');
+      const firstWork = document.getElementById('firstWork');
+      const firstExam = document.getElementById('firstExam');
+      const firstNote = document.getElementById('firstNote');
+
+      firstCourseName.placeholder = t.firstCoursePlaceholder;
+      firstCredits.placeholder = t.firstCreditsPlaceholder;
+      firstWork.placeholder = t.firstWorkPlaceholder;
+      firstExam.placeholder = t.firstExamPlaceholder;
+      firstNote.placeholder = t.firstNotePlaceholder;
+
+      labelCourse.textContent = t.labelCourse;
+      labelCredits.textContent = t.labelCredits;
+      labelWork.textContent = t.labelWork;
+      labelExam.textContent = t.labelExam;
+      labelNote.textContent = t.labelNote;
+      labelAutoGrade.textContent = t.labelAutoGrade;
+
+      langEN.classList.toggle('active', lang === 'en');
+      langTH.classList.toggle('active', lang === 'th');
+
+      const isDark = document.body.classList.contains('dark');
+      themeText.textContent = isDark ? t.themeDark : t.themeLight;
+
+      calculateGPA();
+    }
+
+    function setTheme(theme) {
+      const t = texts[currentLang];
+      if (theme === 'dark') {
+        document.body.classList.add('dark');
+        themeIcon.textContent = '🌙';
+        themeText.textContent = t.themeDark;
+      } else {
+        document.body.classList.remove('dark');
+        themeIcon.textContent = '🌞';
+        themeText.textContent = t.themeLight;
+      }
+      localStorage.setItem('theme', theme);
+    }
+
+    const savedTheme = localStorage.getItem('theme');
+    if (savedTheme) {
+      setTheme(savedTheme);
+    } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      setTheme('dark');
+    } else {
+      setTheme('light');
+    }
+
+    themeToggle.addEventListener('click', () => {
+      const isDark = document.body.classList.contains('dark');
+      setTheme(isDark ? 'light' : 'dark');
+    });
+
+    langEN.addEventListener('click', () => setLanguage('en'));
+    langTH.addEventListener('click', () => setLanguage('th'));
+
+    function getTip(gpa) {
+      const g = parseFloat(gpa);
+
+      if (currentLang === 'en') {
+        if (!g || g === 0) {
+          return "Start by entering all your real courses, work and exam scores, and credits. Then you can see the full picture and plan how to improve each term.";
+        }
+        if (g >= 3.5) {
+          return "Excellent! Keep your routine: review after class, sleep well, and balance activities so you still have focused study time.";
+        }
+        if (g >= 3.0) {
+          return "You are doing well. To go higher, focus on subjects with lower scores, analyze your mistakes, and practice exam-style questions regularly.";
+        }
+        return "GPA below 3.0 is not the end. Create a weekly study plan, review notes within 24 hours, redo homework and exam questions you missed, ask teachers or friends when you do not understand, and reduce distractions (phone, games) during study time. Small improvements every week can raise your GPA next term.";
+      } else {
+        if (!g || g === 0) {
+          return "เริ่มจากการกรอกทุกวิชาพร้อมคะแนนเก็บ คะแนนสอบ และหน่วยกิตให้ครบก่อน จะได้เห็นภาพรวมจริง ๆ แล้วค่อยวางแผนอัปเกรดทีละเทอม";
+        }
+        if (g >= 3.5) {
+          return "เยี่ยมมาก! รักษานิสัยการเรียนแบบนี้ต่อไป ทบทวนหลังเรียน นอนให้พอ และบาลานซ์กิจกรรมต่าง ๆ ให้ยังมีเวลาอ่านหนังสือแบบโฟกัส";
+        }
+        if (g >= 3.0) {
+          return "ทำได้ดีแล้ว ถ้าอยากอัปให้สูงขึ้นอีก ลองโฟกัสวิชาที่คะแนนต่ำ วิเคราะห์ว่าผิดเพราะอะไร แล้วฝึกทำโจทย์แนวข้อสอบบ่อย ๆ";
+        }
+        return "GPA ต่ำกว่า 3.0 ยังพัฒนาได้อีกเยอะ ไม่ได้แปลว่าแย่ แต่อาจต้องปรับวิธีเรียน: วางตารางอ่านหนังสือประจำสัปดาห์ ทบทวนโน้ตภายใน 24 ชั่วโมงหลังเรียน ทำโจทย์และการบ้านที่เคยผิดใหม่ ถ้าไม่เข้าใจให้ถามอาจารย์หรือเพื่อน และลดสิ่งรบกวนเวลาอ่านหนังสือ (เช่น มือถือ เกม) ถ้าคุณปรับทีละนิดทุกสัปดาห์ GPA เทอมต่อไปจะค่อย ๆ สูงขึ้นได้";
+      }
+    }
+
+    addBtn.onclick = () => {
+      const div = document.createElement('div');
+      div.className = 'course';
+      const t = texts[currentLang];
+
+      div.innerHTML = `
+        <input type="text" class="name col-name" placeholder="${currentLang === 'en' ? 'Course Name' : 'ชื่อวิชา'}">
+        <input type="number" class="credits col-credits" placeholder="${t.firstCreditsPlaceholder}" min="1" max="6" step="0.5">
+        <input type="number" class="work col-work" placeholder="${t.firstWorkPlaceholder}" min="0" max="70" step="1">
+        <input type="number" class="exam col-exam" placeholder="${t.firstExamPlaceholder}" min="0" max="30" step="1">
+        <input type="text" class="note col-note" placeholder="${t.firstNotePlaceholder}">
+        <input type="text" class="autoGrade col-grade" placeholder="4.0" readonly>
+        <button type="button" class="remove col-remove">❌</button>
+      `;
+      coursesDiv.appendChild(div);
+      div.querySelector('.name').focus();
+    };
+
+    coursesDiv.onclick = (e) => {
+      if (e.target.classList.contains('remove')) {
+        e.target.closest('.course').remove();
+        calculateGPA();
+      }
+    };
+
+    function calculateGPA() {
+      let totalPoints = 0;
+      let totalCredits = 0;
+      const courses = coursesDiv.querySelectorAll('.course');
+
+      courses.forEach(course => {
+        const name = course.querySelector('.name').value.trim();
+        const credits = parseFloat(course.querySelector('.credits').value) || 0;
+        const work = parseFloat(course.querySelector('.work').value) || 0;
+        const exam = parseFloat(course.querySelector('.exam').value) || 0;
+        const autoGradeInput = course.querySelector('.autoGrade');
+
+        let totalScore = work + exam;
+        if (work < 0 || work > 70 || exam < 0 || exam > 30) {
+          totalScore = NaN;
+        }
+
+        if (name && credits > 0 && !isNaN(totalScore)) {
+          const gradePoint = scoreToGradePoint(totalScore);
+          autoGradeInput.value = gradePoint.toFixed(1);
+          totalPoints += gradePoint * credits;
+          totalCredits += credits;
+        } else {
+          autoGradeInput.value = "";
+        }
+      });
+
+      const gpa = totalCredits ? (totalPoints / totalCredits).toFixed(2) : 0;
+      const t = texts[currentLang];
+
+      if (totalCredits) {
+        result.innerHTML = `${t.resultPrefix} <strong>${gpa}</strong><br>Total Credits: ${totalCredits.toFixed(1)}`;
+      } else {
+        result.textContent = t.noCourses;
+      }
+
+      aiTip.textContent = getTip(gpa);
+    }
+
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      calculateGPA();
+    };
+
+    coursesDiv.addEventListener('input', calculateGPA);
+
+    setLanguage('en');
+  </script>
+</body>
+</html>
